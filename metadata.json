@@ -1,0 +1,6 @@
+{
+  "name": "DYU D3 Dashboard",
+  "description": "Interactive WebGL 3D digital twin and Bluetooth dashboard for the DYU D3 Mini ebike.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

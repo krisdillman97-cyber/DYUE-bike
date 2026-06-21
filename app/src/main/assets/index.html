@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DYU D3 Mini eBike Digital Twin Dashboard</title>
+    <!-- Tailwind CSS for sleek layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Babylon.js core and extensions via CDN -->
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+    <script src="https://cdn.babylonjs.com/gui/babylon.gui.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111318;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #E2E2E6;
+        }
+
+        #renderCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+            outline: none;
+        }
+
+        .tech-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Glassmorphism / Elegant Dark Material 3 Panels */
+        .glass-panel {
+            background: rgba(26, 28, 30, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid #303133;
+            box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.6);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-panel:hover {
+            border-color: #43474E;
+            box-shadow: 0 12px 40px 0 rgba(168, 200, 255, 0.08);
+        }
+
+        /* Customize scrollbars for details console */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(26, 28, 30, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #43474E;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen">
+
+    <!-- 3D Viewport -->
+    <canvas id="renderCanvas"></canvas>
+
+    <!-- TOP BAR HUD -->
+    <header class="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-10 pointer-events-none">
+        <div class="glass-panel rounded-lg px-4 py-2 pointer-events-auto flex items-center gap-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#A8C8FF] animate-ping"></span>
+            <div>
+                <h1 class="text-xs font-bold tracking-widest text-[#E2E2E6] uppercase">DYU D3 MINI</h1>
+                <p class="text-[10px] text-[#A8C8FF] font-medium">P6-BT-PCB Connected</p>
+            </div>
+        </div>
+
+        <div id="connectionStatusBadge" class="glass-panel rounded-lg px-4 py-2 pointer-events-auto flex items-center gap-2 text-sm bg-red-950/20 border-red-500/20 text-red-400">
+            <span class="w-2 h-2 rounded-full bg-red-500" id="statusDot"></span>
+            <span id="statusText" class="tech-font tracking-widest font-bold">DISCONNECTED</span>
+        </div>
+    </header>
+
+    <!-- LEFT SIDEBOARD: Connection panel & Bike State Actions -->
+    <aside class="absolute top-20 left-4 bottom-4 w-80 flex flex-col gap-4 z-10 pointer-events-none">
+        <!-- CONNECTION CONTROLLER -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4 pointer-events-auto">
+            <h2 class="text-xs font-bold uppercase tracking-widest text-[#A8C8FF] border-b border-[#303133] pb-2">Hardware Connection</h2>
+            
+            <div class="flex flex-col gap-2">
+                <button id="btnConnectBle" class="w-full bg-[#D0E4FF] hover:bg-[#A8C8FF] text-[#003258] font-bold py-3 px-4 rounded-xl shadow-lg shadow-blue-500/10 transition-all flex justify-center items-center gap-2 active:scale-95 text-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 009 11a13.916 13.916 0 00-1.7-7.441l-.053-.09m0-1.802A13.921 13.921 0 0012 1A13.92 13.92 0 0021.753 8.35a13.917 13.917 0 00-2.753 9.571M21.753 8.35A13.916 13.916 0 0119.5 11c0-1.318-.184-2.593-.526-3.8l-.053-.082M19.5 22l-.054-.09A13.917 13.917 0 0117.8 11.5M12 11v4m0-4h4"></path>
+                    </svg>
+                    <span>BLE SCAN ("P6-BT-PCB")</span>
+                </button>
+                <div id="bleSupportMsg" class="text-[10px] text-gray-500 text-center">Using native Web Bluetooth API</div>
+            </div>
+
+            <!-- SAFETY SIMULATION MODE (Safety fallback because physical testing of BLE ebikes runs safety risks and emulators have no physical ble hardware) -->
+            <div class="border-t border-slate-700/50 pt-3 flex flex-col gap-2">
+                <div class="flex justify-between items-center">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-amber-500 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                            Safety Simulation Mode
+                        </span>
+                        <span class="text-[10px] text-gray-400">Enables dynamic virtual telemetry</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="simModeCheckbox" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-300 after:border-gray-300 after:border after:rounded-full after:h-5 after:width-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    </label>
+                </div>
+                
+                <!-- Simulation Controls (Visible when simulation checked) -->
+                <div id="simPanel" class="hidden flex flex-col gap-3 mt-2 bg-slate-900/50 p-3 rounded-lg border border-amber-500/10">
+                    <div>
+                        <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                            <span>Spped Controller</span>
+                            <span class="color-amber-400 font-bold tech-font" id="valSimSpeed">0 km/h</span>
+                        </div>
+                        <input type="range" id="sliderSpeed" min="0" max="35" value="0" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                            <span>Battery Charge</span>
+                            <span class="color-amber-400 font-bold tech-font" id="valSimBat">85%</span>
+                        </div>
+                        <input type="range" id="sliderBattery" min="0" max="100" value="85" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    </div>
+                    <div class="flex justify-between items-center mt-1">
+                        <button id="btnHeadlightToggle" class="flex-1 mr-1 bg-slate-800 hover:bg-slate-700 text-[11px] py-1 px-2 rounded-md border border-slate-600 transition-all text-center">
+                            Toggle Lights
+                        </button>
+                        <button id="btnErrorTrigger" class="flex-1 ml-1 bg-red-950/40 hover:bg-red-900/40 text-red-400 text-[11px] py-1 px-2 rounded-md border border-red-500/20 transition-all text-center">
+                            Code E06 (Motor)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELEMETRY FEED -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3 pointer-events-auto">
+            <h2 class="text-xs font-bold uppercase tracking-widest text-[#A8C8FF] border-b border-[#303133] pb-2">Live Sensors</h2>
+            <div class="grid grid-cols-2 gap-3 text-center tech-font">
+                <div id="hudSpeedBox" class="bg-[#1A1C1E]/60 border border-[#303133] rounded-xl p-3">
+                    <span class="block text-2xl font-bold text-white tracking-tight" id="liveSpeed">0.0</span>
+                    <span class="text-[10px] text-[#A8C8FF] tracking-wider">SPEED (KM/H)</span>
+                </div>
+                <div id="hudBatteryBox" class="bg-[#1A1C1E]/60 border border-[#303133] rounded-xl p-3">
+                    <span class="block text-2xl font-bold text-emerald-400 tracking-tight" id="liveBattery">100%</span>
+                    <span class="text-[10px] text-emerald-400 tracking-wider">BATTERY</span>
+                </div>
+                <div id="hudLightsBox" class="bg-[#1A1C1E]/60 border border-[#303133] rounded-xl p-3">
+                    <span class="block text-lg font-bold text-gray-500" id="liveLights">OFF</span>
+                    <span class="text-[10px] text-gray-400 tracking-wider">HEADLIGHTS</span>
+                </div>
+                <div id="hudErrorsBox" class="bg-[#1A1C1E]/60 border border-[#303133] rounded-xl p-3">
+                    <span class="block text-lg font-bold text-emerald-500" id="liveErrors">NONE</span>
+                    <span class="text-[10px] text-gray-400 tracking-wider">SYSTEM LOGS</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- RIGHT PANEL: 3D Camera Controls -->
+    <aside class="absolute top-20 right-4 bottom-4 w-72 flex flex-col gap-4 z-10 pointer-events-none">
+        <!-- CAMERA CONTROLLER -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3 pointer-events-auto">
+            <h2 class="text-xs font-bold uppercase tracking-widest text-[#A8C8FF] border-b border-[#303133] pb-2">Digital Twin Views</h2>
+            <div class="flex flex-col gap-2">
+                <button id="btnCamFull" class="w-full bg-[#3E4759]/40 hover:bg-[#3E4759]/70 text-left text-xs py-2.5 px-4 rounded-xl border border-[#303133] transition-all flex justify-between items-center">
+                    <span>Full Bike Overview</span>
+                    <span class="text-[10px] text-gray-400 bg-black/40 px-1.5 py-0.5 rounded">Orbit</span>
+                </button>
+                <button id="btnCamConsole" class="w-full bg-[#3E4759]/40 hover:bg-[#3E4759]/70 text-left text-xs py-2.5 px-4 rounded-xl border border-[#303133] transition-all flex justify-between items-center">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#A8C8FF]"></span>
+                        Neck & Console Focus
+                    </span>
+                    <span class="text-[10px] text-gray-400 bg-black/40 px-1.5 py-0.5 rounded">Glow</span>
+                </button>
+                <button id="btnCamFront" class="w-full bg-[#3E4759]/40 hover:bg-[#3E4759]/70 text-left text-xs py-2.5 px-4 rounded-xl border border-[#303133] transition-all flex justify-between items-center">
+                    <span>Headlamp & Front Frame</span>
+                    <span class="text-[10px] text-gray-400 bg-black/40 px-1.5 py-0.5 rounded font-mono">LED</span>
+                </button>
+            </div>
+            <div class="text-[10px] text-gray-400 mt-1">
+                Drag on the 3D viewport to inspect the ebike. Establishment of BLE automatically invokes "The Neck Zoom" transition.
+            </div>
+        </div>
+
+        <!-- DIAGNOSTICS DECODER (Raw Bluetooth Stream representation) -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3 flex-1 overflow-hidden pointer-events-auto">
+            <h2 class="text-xs font-bold uppercase tracking-widest text-[#A8C8FF] border-b border-[#303133] pb-2">Decoder Console</h2>
+            <div id="decoderLogs" class="flex-1 bg-black/40 text-xs font-mono p-3 rounded-xl border border-[#303133] overflow-y-auto flex flex-col gap-1.5 text-slate-300">
+                <div class="text-[#A8C8FF] tracking-tight">>> Initializing digital twin...</div>
+                <div class="text-slate-500">>> Waiting for connection sequence.</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- FOOTER LED BAR -->
+    <footer class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10 pointer-events-none">
+        <div id="safetyWarningPill" class="glass-panel rounded-full px-6 py-2 pointer-events-auto flex items-center gap-2 text-xs bg-amber-950/20 border-amber-500/40 text-amber-500">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+            <span>Safety Shield Engaged: Simulated Telemetry Node Active</span>
+        </div>
+    </footer>
+
+    <!-- JS Source -->
+    <script src="js/dashboard.js"></script>
+</body>
+</html>
